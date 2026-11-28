@@ -3,7 +3,6 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from app.db import db
 from app.services import completeness
-from app.services import boot_paint
 
 router = APIRouter(tags=["启动链"])
 
@@ -39,17 +38,7 @@ def switch_slot(body: BootBody):
     return completeness.switch_slot(body.board_id, body.target_slot)
 
 
-def _surface_probe_impl(board_id: int, body: BootColorBody):
-    # 红灯不可压完好：投影到槽，并把完好槽/成单降级为待完好挂红账
-    return completeness.set_boot_color(board_id, body.color, body.fail_streak)
-
 @router.post("/启动链/{board_id}/探针色")
 def set_boot_color(board_id: int, body: BootColorBody):
-    out = _surface_probe_impl(board_id, body)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return boot_paint.after_probe(_sc, out)
-
+    # 红灯不可压完好：投影到槽，并把完好槽/成单降级为待完好挂红账（单事务、带事件）
+    return completeness.set_boot_color(board_id, body.color, body.fail_streak)

@@ -2,9 +2,6 @@ from __future__ import annotations
 from fastapi import APIRouter
 from app.db import db
 from app.services import completeness, journal
-from app.services import boot_paint
-from app.services import boot_paint_panel
-from app.services import boot_paint_ledger
 
 router = APIRouter(tags=["校验屏"])
 
@@ -47,9 +44,8 @@ def replay_snapshot():
     with db() as conn:
         return journal.replay(conn)
 
+
 @router.get("/校验")
 def align_snapshot():
-    out = _surface_align_impl()
-    with db() as _sc:
-        return boot_paint_panel.panel_align_overlay(boot_paint.overlay_overview(out, _sc), _sc)
-
+    # 单一事实源：只返回裁决库真实投影，不叠加任何门面改写
+    return _surface_align_impl()

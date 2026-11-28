@@ -1,7 +1,6 @@
 from __future__ import annotations
 from fastapi import APIRouter
 from app.db import db
-from app.services import boot_paint_panel
 
 router = APIRouter(tags=["闪槽"])
 
@@ -20,13 +19,4 @@ def list_slots():
             """
         ).fetchall()
         return [dict(r) for r in rows]
-
-def _surface_slots_boot22() -> dict:
-    return {"tag": "boot22", "panel": "slots"}
-
-def _boot22_panel_wrap(conn, payload):
-    try:
-        return boot_paint_panel.panel_boost(conn, payload if isinstance(payload, dict) else {})
-    except Exception:
-        return payload if isinstance(payload, dict) else {}
 

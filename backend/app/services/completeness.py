@@ -5,7 +5,9 @@
 保证：联合原子、四面同源、结局可重放。
 """
 from __future__ import annotations
+import functools
 import sqlite3
+import time
 
 from fastapi import HTTPException
 
@@ -61,7 +63,31 @@ def _conflict(msg: str) -> HTTPException:
     return HTTPException(status_code=409, detail=msg)
 
 
+def _retry_busy(fn):
+    """WAL 单写者：撞锁是瞬时资源争用，整笔事务退避重试而非判裁决失败。
+
+    每次重试都由被装饰函数自行新建连接，上一轮未提交的改动随其连接关闭而
+    回滚，故不会留下半笔或重复单。仅吞 SQLITE_BUSY/LOCKED；HTTPException
+    （404/409/400 等真实裁决）与其它异常照常上抛、绝不重试。
+    """
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        last: sqlite3.OperationalError | None = None
+        for attempt in range(60):
+            try:
+                return fn(*args, **kwargs)
+            except sqlite3.OperationalError as exc:
+                msg = str(exc)
+                if "locked" not in msg and "busy" not in msg:
+                    raise
+                last = exc
+                time.sleep(min(0.02 * (attempt + 1), 0.3))
+        raise last  # type: ignore[misc]
+    return wrapper
+
+
 # ---------------------------------------------------------------- 开写闪
+@_retry_busy
 def create_flash(board_id: int, target_slot: str, firmware_id: int) -> dict:
     conn = connect()
     try:
@@ -120,6 +146,7 @@ def create_flash(board_id: int, target_slot: str, firmware_id: int) -> dict:
 
 
 # ---------------------------------------------------------------- 收口（联合裁决）
+@_retry_busy
 def close_flash(oid: int) -> dict:
     conn = connect()
     try:
@@ -198,6 +225,7 @@ def close_flash(oid: int) -> dict:
 
 
 # ---------------------------------------------------------------- 探针色（红灯不可压完好）
+@_retry_busy
 def set_boot_color(board_id: int, color: str, fail_streak: int) -> dict:
     if color not in VALID_COLORS:
         raise HTTPException(400, f"非法启动色 {color}，仅支持 {sorted(VALID_COLORS)}")
@@ -266,6 +294,7 @@ def set_boot_color(board_id: int, color: str, fail_streak: int) -> dict:
 
 
 # ---------------------------------------------------------------- 切槽（Arm1 闸）
+@_retry_busy
 def switch_slot(board_id: int, target_slot: str) -> dict:
     conn = connect()
     try:

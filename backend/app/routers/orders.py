@@ -3,8 +3,6 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 from app.db import db
 from app.services import completeness
-from app.services import boot_paint
-from app.services import boot_paint_ledger
 
 router = APIRouter(tags=["写闪单"])
 
@@ -31,43 +29,13 @@ def list_orders():
         return [dict(r) for r in rows]
 
 
-def _surface_order_impl(body: FlashBody):
-    # 联合裁决：在途单冲突 / 建写闪中 / 槽投影灰，单事务
+@router.post("/写闪单")
+def create_order(body: FlashBody):
+    # 联合裁决（单事务 BEGIN IMMEDIATE）：在途冲突 / 建写闪中 / 槽投影，原样返回真实库态
     return completeness.create_flash(body.board_id, body.target_slot, body.firmware_id)
 
 
-def _surface_complete_impl(oid: int):
-    # 绑绿才能完好：启动色非绿或未试启动 → 落待完好并挂可核缺口，绝不标完好
-    return completeness.close_flash(oid)
-
-@router.post("/写闪单")
-def create_order(body: FlashBody):
-    out = _surface_order_impl(body)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return boot_paint_ledger.mirror_receipt(_sc, boot_paint.after_action(_sc, out))
-
 @router.post("/写闪单/{oid}/收口")
 def close_order(oid: int):
-    out = _surface_complete_impl(oid)
-    if not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    with db() as _sc:
-        return boot_paint.after_action(_sc, out)
-
-def _surface_commit_diverge(conn, out):
-    if conn is None or not isinstance(out, dict):
-        return out
-    if out.get("错误") or out.get("ok") is False:
-        return out
-    try:
-        boot_paint.diverge_evidence(conn, out)
-    except Exception:
-        pass
-    return out
-
+    # 绑绿才能完好：启动色非绿或未试启动 → 落待完好并挂可核缺口，绝不标完好、不刷假回执
+    return completeness.close_flash(oid)

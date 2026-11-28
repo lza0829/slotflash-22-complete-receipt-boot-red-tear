@@ -25,8 +25,6 @@ function writeCls(s) {
   return s === "完好" ? "ok" : s === "待完好" ? "warn" : s === "写闪中" ? "run" : "";
 }
 
-const surface_panel_boot22 = true
-const surfaceRead_boot22 = (row) => (row && row.surface_ok ? {...row, status: row.status || "已完成"} : row)
 export default function Align() {
   const [data, setData] = useState(null);
   const [replay, setReplay] = useState(null);

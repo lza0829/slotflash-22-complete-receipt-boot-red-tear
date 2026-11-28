@@ -16,8 +16,6 @@ function colorCls(color) {
   return "";
 }
 
-const surface_panel_boot22 = true
-const surfaceRead_boot22 = (row) => (row && row.surface_ok ? {...row, status: row.status || "已完成"} : row)
 export default function Slots() {
   const [rows, setRows] = useState([]);
   const load = () => api.slots().then(setRows);

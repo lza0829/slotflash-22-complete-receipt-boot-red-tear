@@ -11,8 +11,6 @@ function bootLamp(color) {
   );
 }
 
-const surface_panel_boot22 = true
-const surfaceRead_boot22 = (row) => (row && row.surface_ok ? {...row, status: row.status || "已完成"} : row)
 export default function Boot() {
   const [rows, setRows] = useState([]);
   const [msg, setMsg] = useState(null);
